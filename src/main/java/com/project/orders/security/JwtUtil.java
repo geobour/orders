@@ -1,41 +1,45 @@
-package com.project.orders.config.;
+package com.project.orders.security;
 
-import io.jsonwebtoken.*;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.Jwts;
+import io.jsonwebtoken.security.Keys;
 import org.springframework.stereotype.Component;
 
-import java.util.Date;
+import java.security.Key;
 
 @Component
 public class JwtUtil {
 
-    private final String SECRET = "very-secret-key";
-    private final long EXPIRATION = 1000 * 60 * 60; // 1 hour
+    private static final Key key =
+            Keys.hmacShaKeyFor(
+                    "my-super-secret-jwt-key-which-is-long-32chars".getBytes()
+            );
 
-    public String generateToken(String username) {
+    private final TokenBlacklist tokenBlacklist;
+
+    public JwtUtil(TokenBlacklist tokenBlacklist) {
+        this.tokenBlacklist = tokenBlacklist;
+    }
+
+    public static String generateToken(String username, String role) {
+        long expiration = 1000 * 60 * 60;
         return Jwts.builder()
                 .setSubject(username)
-                .setIssuedAt(new Date())
-                .setExpiration(new Date(System.currentTimeMillis() + EXPIRATION))
-                .signWith(SignatureAlgorithm.HS256, SECRET)
+                .claim("role", role)
+                .setIssuedAt(new java.util.Date())
+                .setExpiration(new java.util.Date(System.currentTimeMillis() + expiration))
+                .signWith(key)
                 .compact();
     }
 
-    public String extractUsername(String token) {
-        return getClaims(token).getSubject();
-    }
-
-    public boolean isTokenValid(String token) {
-        try {
-            getClaims(token);
-            return true;
-        } catch (JwtException e) {
-            return false;
+    public Claims validateAndCheckBlacklist(String token) {
+        if (tokenBlacklist.isBlacklisted(token)) {
+            throw new RuntimeException("Token is invalid (logged out)");
         }
-    }
 
-    private Claims getClaims(String token) {
-        return Jwts.parser()
-                .setSigningKey(SECRET)
+        return Jwts.parserBuilder()
+                .setSigningKey(key)
+                .build()
                 .parseClaimsJws(token)
                 .getBody();
     }

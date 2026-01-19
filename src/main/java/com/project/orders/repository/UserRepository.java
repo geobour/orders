@@ -1,2 +1,10 @@
-package com.project.orders.repository;public interface UserRepository {
+package com.project.orders.repository;
+
+import com.project.orders.model.entity.User;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.Optional;
+
+public interface UserRepository extends JpaRepository<User, Long> {
+    Optional<User> findByUsername(String username);
 }

@@ -1,14 +1,13 @@
-package com.project.orders.model;
+package com.project.orders.model.entity;
 
 import jakarta.persistence.*;
-import lombok.*;
+import lombok.Data;
 
 @Entity
 @Table(name = "users")
 @Data
-@NoArgsConstructor
-@AllArgsConstructor
 public class User {
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
@@ -18,5 +17,5 @@ public class User {
 
     private String password;
 
-    private String role; 
+    private String role;
 }

@@ -1,55 +1,49 @@
-//package com.project.orders.security;
-//
-//import com.project.orders.repository.BlacklistedTokenRepository;
-//import jakarta.servlet.*;
-//import jakarta.servlet.http.HttpServletRequest;
-//import jakarta.servlet.http.HttpServletResponse;
-//import org.springframework.stereotype.Component;
-//
-//import java.io.IOException;
-//
-//@Component
-//public class JwtFilter implements Filter {
-//
-//    private final JwtUtil jwtUtil;
-//    private final BlacklistedTokenRepository blacklistRepo;
-//
-//    public JwtFilter(JwtUtil jwtUtil, BlacklistedTokenRepository blacklistRepo) {
-//        this.jwtUtil = jwtUtil;
-//        this.blacklistRepo = blacklistRepo;
-//    }
-//
-//    @Override
-//    public void doFilter(ServletRequest request, ServletResponse response, FilterChain chain)
-//            throws IOException, ServletException {
-//
-//        HttpServletRequest http = (HttpServletRequest) request;
-//        HttpServletResponse res = (HttpServletResponse) response;
-//
-//        String uri = http.getRequestURI();
-//
-//        // Skip login/register endpoints
-//        if (uri.startsWith("/api/auth")) {
-//            chain.doFilter(request, response);
-//            return;
-//        }
-//
-//        String authHeader = http.getHeader("Authorization");
-//        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
-//            res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-//            res.getWriter().write("Missing Authorization header");
-//            return;
-//        }
-//
-//        String token = authHeader.substring(7);
-//        if (!jwtUtil.isTokenValid(token) || blacklistRepo.existsByToken(token)) {
-//            res.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
-//            res.getWriter().write("Invalid or blacklisted token");
-//            return;
-//        }
-//
-//        chain.doFilter(request, response);
-//    }
-//
-//
-//}
+package com.project.orders.security;
+
+import io.jsonwebtoken.Claims;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+
+@Component
+public class JwtFilter extends OncePerRequestFilter {
+
+    private final JwtUtil jwtUtil;
+
+    public JwtFilter(JwtUtil jwtUtil) {
+        this.jwtUtil = jwtUtil;
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request,
+                                    HttpServletResponse response,
+                                    FilterChain filterChain) throws ServletException, IOException {
+
+        String authHeader = request.getHeader("Authorization");
+        if (authHeader == null || !authHeader.startsWith("Bearer ")) {
+            response.setStatus(HttpStatus.UNAUTHORIZED.value());
+            response.getWriter().write("Missing or invalid Authorization header");
+            return;
+        }
+
+        String token = authHeader.substring(7);
+
+        try {
+            Claims claims = jwtUtil.validateAndCheckBlacklist(token);
+            request.setAttribute("username", claims.getSubject());
+            request.setAttribute("role", claims.get("role"));
+        } catch (Exception e) {
+            response.setStatus(HttpStatus.UNAUTHORIZED.value());
+            response.getWriter().write(e.getMessage());
+            return;
+        }
+
+        filterChain.doFilter(request, response);
+    }
+}
